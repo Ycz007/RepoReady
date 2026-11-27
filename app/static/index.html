@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RepoReady · Git 仓库接入体检</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #090909;
+      --panel: #111;
+      --border: #2b2b2b;
+      --text: #f5f5f5;
+      --muted: #acacb0;
+      --green: #8be2ae;
+      --amber: #f0bd70;
+      --red: #ff9c9c;
+      --blue: #9ebdff;
+      font-family: Inter, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--text); background: var(--background); line-height: 1.55; }
+    a, button, input, select, summary { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+    button, input, select { font: inherit; }
+    button, summary { cursor: pointer; }
+    a { color: inherit; }
+    button:disabled { cursor: wait; opacity: .65; }
+    .wrap { width: min(100% - 48px, 1000px); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--border); }
+    .topbar { height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 1.05rem; font-weight: 700; letter-spacing: -.03em; }
+    .mark { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid #515151; border-radius: 6px; }
+    .mark::before { content: ""; width: 11px; height: 6px; border: solid var(--text); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+    .local { color: var(--muted); font: .82rem ui-monospace, "Cascadia Code", monospace; }
+    .hero { position: relative; padding: clamp(62px, 10vw, 116px) 0 52px; isolation: isolate; }
+    .hero::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background-image: linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(ellipse at 85% 25%, #000 3%, transparent 65%);
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2.25rem, 6vw, 4.2rem); line-height: 1.15; letter-spacing: -.065em; }
+    .intro { color: var(--muted); font-size: clamp(1rem, 2.25vw, 1.15rem); max-width: 40rem; margin-top: 18px; }
+    .scan-form { margin-top: 35px; max-width: 700px; }
+    .scan-form > label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 8px; }
+    .scan-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+    input, select { border: 1px solid #383838; background: #101010; color: var(--text); border-radius: 8px; }
+    input { width: 100%; min-width: 0; height: 50px; padding: 0 14px; }
+    input::placeholder { color: #939399; opacity: 1; }
+    .primary { min-height: 50px; padding: 0 22px; border: 1px solid #fff; border-radius: 8px; background: #f5f5f5; color: #111; font-weight: 750; }
+    .primary:hover:not(:disabled) { background: #d9d9d9; border-color: #d9d9d9; }
+    .helper { margin-top: 12px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: .875rem; }
+    .link-button { padding: 2px 0; color: var(--text); border: 0; background: transparent; text-decoration: underline; text-underline-offset: 4px; }
+    .status { display: flex; gap: 10px; align-items: start; max-width: 700px; margin-top: 16px; padding: 11px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; font-size: .9rem; }
+    .status.error { color: var(--red); border-color: #673537; }
+    .spinner { flex: 0 0 14px; height: 14px; margin-top: 4px; border: 2px solid #414141; border-top-color: var(--text); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    .guide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 55px; }
+    .guide article { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 18px 15px; background: #0d0d0d; }
+    .guide article:first-child { border-left: 1px solid var(--border); border-radius: 10px 0 0 10px; }
+    .guide article:last-child { border-radius: 0 10px 10px 0; }
+    .guide h2 { font-size: .95rem; margin-bottom: 4px; }
+    .guide p { color: var(--muted); font-size: .875rem; }
+    .report { padding-bottom: 56px; }
+    .report-header { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: end; gap: 14px; flex-wrap: wrap; }
+    .report-header h2 { font-size: clamp(1.4rem, 4vw, 1.95rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
+    .meta { color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 13px; align-items: center; font-size: .875rem; overflow-wrap: anywhere; }
+    code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+    .summary-panel { display: grid; grid-template-columns: minmax(175px, 1fr) minmax(245px, 2.15fr); margin-bottom: 16px; }
+    .total { padding: 21px 24px; border-right: 1px solid var(--border); }
+    .total h3, .panel h3 { font-size: 1rem; }
+    .score-number { display: flex; align-items: baseline; gap: 7px; margin: 2px 0 4px; color: var(--muted); }
+    .score-number strong { color: var(--text); font-size: 3.5rem; font-weight: 650; line-height: 1.15; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid #414141; border-radius: 999px; color: var(--muted); font-size: .82rem; font-weight: 600; white-space: nowrap; width: fit-content; }
+    .badge.high { color: var(--red); border-color: #6d3f42; background: #301c1e; }
+    .badge.medium, .badge.unknown { color: var(--amber); border-color: #604924; background: #2b2115; }
+    .badge.low { color: var(--blue); border-color: #394967; background: #1c2536; }
+    .badge.found { color: var(--green); border-color: #315940; background: #15271c; }
+    .parts { display: grid; align-content: center; gap: 13px; padding: 21px 24px; }
+    .part-label { display: flex; justify-content: space-between; gap: 10px; }
+    .part-label span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+    progress { width: 100%; height: 6px; display: block; margin-top: 6px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: #2a2a2a; }
+    progress::-webkit-progress-bar { background: #2a2a2a; }
+    progress::-webkit-progress-value { background: #ddd; }
+    progress::-moz-progress-bar { background: #ddd; }
+    .report-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .stack { display: grid; gap: 16px; }
+    .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 17px 18px; border-bottom: 1px solid var(--border); }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    select { min-height: 34px; padding: 2px 7px; font-size: .875rem; max-width: 100%; }
+    .item-list { list-style: none; margin: 0; padding: 0; }
+    .item-list li { padding: 13px 18px; }
+    .item-list li + li { border-top: 1px solid #232323; }
+    .item-title { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; font-size: .95rem; }
+    .item-title strong { font-weight: 650; }
+    .item-text { color: var(--muted); font-size: .875rem; margin-top: 4px; overflow-wrap: anywhere; }
+    .item-text code { color: #ddd; }
+    .empty, .result-limit { padding: 14px 18px; }
+    .result-limit { border-top: 1px solid var(--border); }
+    .coverage { padding: 14px 18px; }
+    .coverage dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .9rem; }
+    .coverage dt { color: var(--muted); }
+    .coverage dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+    .coverage p { margin-top: 10px; }
+    details { padding: 11px 0 0; font-size: .9rem; }
+    details summary { font-weight: 600; }
+    .deduction { padding: 9px 0 0 16px; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+    .deduction li { margin-bottom: 5px; }
+    footer { border-top: 1px solid var(--border); padding: 18px 0; color: var(--muted); font-size: .875rem; }
+    @media (max-width: 720px) {
+      .report-grid { grid-template-columns: 1fr; }
+      .guide { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .guide article, .guide article:first-child, .guide article:last-child { border: 1px solid var(--border); border-radius: 8px; }
+    }
+    @media (max-width: 480px) {
+      .wrap { width: calc(100% - 30px); }
+      .scan-controls, .summary-panel { grid-template-columns: 1fr; }
+      .total { border-right: 0; border-bottom: 1px solid var(--border); }
+      .guide article { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>RepoReady</div>
+      <span class="local">本地体检</span>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="wrap">
+        <h1 id="page-title">Git 仓库接入体检</h1>
+        <p class="intro">输入公开 GitHub 仓库链接，查看启动资料是否齐全、换一台机器能否接入，以及有哪些疑似敏感信息。</p>
+        <form class="scan-form" id="scan-form">
+          <label for="repository-url">GitHub 仓库链接</label>
+          <div class="scan-controls">
+            <input id="repository-url" name="repository_url" type="url" required maxlength="512"
+                   spellcheck="false" autocomplete="off" placeholder="https://github.com/owner/repo"
+                   aria-describedby="scope">
+            <button class="primary" id="scan-button" type="submit">开始体检</button>
+          </div>
+          <div class="helper">
+            <span id="scope">扫描默认分支的当前提交</span>
+            <button class="link-button" id="example" type="button">填入示例</button>
+          </div>
+          <div class="status" id="status" role="status" aria-live="polite" hidden>
+            <span class="spinner" id="spinner" aria-hidden="true" hidden></span>
+            <span id="status-text"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+    <section class="wrap guide" id="guide" aria-label="检查范围">
+      <article><h2>接入完整度</h2><p>README、依赖和启动方式</p></article>
+      <article><h2>Windows 脚本</h2><p>脚本位置及启动引用</p></article>
+      <article><h2>硬编码路径</h2><p>盘符路径和本机目录</p></article>
+      <article><h2>敏感信息</h2><p>疑似凭证与入库环境文件</p></article>
+    </section>
+    <section class="wrap report" id="report" aria-labelledby="repository-name" hidden>
+      <div class="report-header">
+        <h2 id="repository-name" tabindex="-1"></h2>
+        <div class="meta"><span id="branch"></span><code id="commit"></code></div>
+      </div>
+      <div class="panel summary-panel">
+        <div class="total">
+          <h3>接入就绪度</h3>
+          <div class="score-number"><strong id="score"></strong><span>/ 100</span></div>
+          <span class="badge" id="score-state"></span>
+        </div>
+        <div class="parts" id="parts"></div>
+      </div>
+      <div class="report-grid">
+        <section class="panel" aria-labelledby="findings-title">
+          <div class="panel-title">
+            <h3 id="findings-title">主要风险</h3>
+            <div class="filters">
+              <select id="category" aria-label="风险类型">
+                <option value="">全部类型</option>
+                <option value="portability">跨平台</option>
+                <option value="secrets">敏感信息</option>
+              </select>
+              <select id="severity" aria-label="风险级别">
+                <option value="">全部级别</option>
+                <option value="high">高风险</option>
+                <option value="medium">中风险</option>
+                <option value="low">低风险</option>
+                <option value="info">提示</option>
+              </select>
+            </div>
+          </div>
+          <p class="empty item-text" id="empty" hidden></p>
+          <ul class="item-list" id="findings"></ul>
+          <div class="result-limit" id="more-row" hidden><button class="link-button" id="more" type="button">显示更多</button></div>
+        </section>
+        <div class="stack">
+          <section class="panel" aria-labelledby="checks-title">
+            <div class="panel-title"><h3 id="checks-title">接入完整度</h3></div>
+            <ul class="item-list" id="checks"></ul>
+          </section>
+          <section class="panel" aria-labelledby="coverage-title">
+            <div class="panel-title"><h3 id="coverage-title">扫描覆盖范围</h3></div>
+            <div class="coverage" id="coverage"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">RepoReady · 只读扫描 GitHub 源码归档</div></footer>
+  <script>
+    const get = (id) => document.getElementById(id);
+    const statuses = { found: '已找到', missing: '未找到', unknown: '无法判断' };
+    const levels = { high: '高风险', medium: '中风险', low: '低风险', info: '提示' };
+    const confidence = { high: '高', medium: '中', low: '低' };
+    const skipReasons = {
+      invalid_entry: '异常归档条目', special_entry: '符号链接或特殊文件',
+      generated_or_vendor: '生成目录或第三方目录', file_size_limit: '单文件大小超限',
+      text_budget: '扫描配额用尽', non_utf8: '不支持的文本编码', unreadable: '无法读取', binary: '二进制文件',
+    };
+    const batchSize = 12;
+    let visibleCount = batchSize;
+    let report = null;
+
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function locationText(record) {
+      return record.line ? record.path + ':' + record.line : record.path;
+    }
+
+    function itemTitle(label, state, caption) {
+      const title = element('div', undefined, 'item-title');
+      title.append(element('strong', label), element('span', caption, 'badge ' + state));
+      return title;
+    }
+
+    function renderFindings() {
+      if (!report) return;
+      const category = get('category').value;
+      const severity = get('severity').value;
+      const filtered = report.findings.filter((item) =>
+        (!category || item.category === category) && (!severity || item.severity === severity));
+      const rows = filtered.slice(0, visibleCount).map((item) => {
+        const row = element('li');
+        const detail = element('p', undefined, 'item-text');
+        detail.append(element('code', locationText(item)), ' · ' + item.evidence + ' · 置信度 ' + confidence[item.confidence]);
+        row.append(itemTitle(item.title, item.severity, levels[item.severity]), detail);
+        return row;
+      });
+      get('findings').replaceChildren(...rows);
+      get('empty').hidden = rows.length > 0;
+      get('empty').textContent = (category || severity) ? '当前筛选条件下没有发现。' : '已扫描范围内未发现匹配规则的风险。';
+      get('more-row').hidden = filtered.length <= visibleCount;
+      get('more').textContent = '显示更多（已显示 ' + Math.min(visibleCount, filtered.length) + ' / ' + filtered.length + '）';
+    }
+
+    function renderParts(parts) {
+      const rows = parts.map((part) => {
+        const row = element('div');
+        const label = element('div', undefined, 'part-label');
+        label.append(element('span', part.label), element('span', part.points + ' / ' + part.maximum));
+        const bar = element('progress');
+        bar.max = part.maximum;
+        bar.value = part.points;
+        bar.setAttribute('aria-label', part.label);
+        row.append(label, bar);
+        if (part.deductions.length) {
+          const details = element('details');
+          const list = element('ul', undefined, 'deduction');
+          for (const deduction of part.deductions) {
+            const row = element('li', '−' + deduction.points + ' 分 · ' + deduction.title);
+            if (deduction.path) row.append(' · ', element('code', locationText(deduction)));
+            list.append(row);
+          }
+          details.append(element('summary', '查看扣分依据'), list);
+          row.append(details);
+        }
+        return row;
+      });
+      get('parts').replaceChildren(...rows);
+    }
+
+    function renderCoverage(coverage, partial, hasUnknown) {
+      const counts = element('dl');
+      const values = {
+        归档文件: coverage.archive_files, 已索引文件: coverage.indexed_files,
+        已读文本: coverage.scanned_text_files,
+      };
+      for (const [reason, count] of Object.entries(coverage.skipped)) values[skipReasons[reason] || reason] = count;
+      for (const [label, count] of Object.entries(values)) counts.append(element('dt', label), element('dd', count));
+      const area = get('coverage');
+      area.replaceChildren(counts);
+      if (coverage.omitted_findings) {
+        area.append(element('p', '同类发现过多，省略 ' + coverage.omitted_findings + ' 条明细。', 'item-text'));
+      }
+      if (partial) {
+        const reasons = [];
+        if (coverage.partial) reasons.push('有文件未完成内容扫描');
+        if (hasUnknown) reasons.push('有接入项无法判断');
+        area.append(element('p', '暂定分原因：' + reasons.join('、') + '。', 'item-text'));
+      }
+    }
+
+    function renderReport(data) {
+      report = data;
+      get('repository-name').textContent = data.repository.name;
+      get('branch').textContent = data.repository.default_branch;
+      get('commit').textContent = data.repository.commit_sha.slice(0, 12);
+      get('commit').title = data.repository.commit_sha;
+      get('score').textContent = data.score.total;
+      get('score-state').textContent = data.score.partial ? '暂定分 · 部分评估' : '已完成评估';
+      get('score-state').className = 'badge ' + (data.score.partial ? 'unknown' : 'found');
+      renderParts(data.score.parts);
+      renderCoverage(data.coverage, data.score.partial, data.checks.some((check) => check.status === 'unknown'));
+      get('checks').replaceChildren(...data.checks.map((check) => {
+        const row = element('li');
+        const detail = element('p', check.detail, 'item-text');
+        if (check.path) detail.append(' ', element('code', locationText(check)));
+        row.append(itemTitle(check.label, check.status, statuses[check.status]), detail);
+        return row;
+      }));
+      get('category').value = '';
+      get('severity').value = '';
+      visibleCount = batchSize;
+      renderFindings();
+      get('guide').hidden = true;
+      get('report').hidden = false;
+      get('repository-name').focus({ preventScroll: true });
+    }
+
+    function status(message, state = '') {
+      get('status').hidden = !message;
+      get('status').className = 'status ' + state;
+      get('spinner').hidden = state !== 'loading';
+      get('status-text').textContent = message;
+    }
+
+    get('example').addEventListener('click', () => {
+      get('repository-url').value = 'https://github.com/pallets/flask';
+      get('repository-url').focus();
+    });
+
+    for (const id of ['category', 'severity']) {
+      get(id).addEventListener('change', () => { visibleCount = batchSize; renderFindings(); });
+    }
+    get('more').addEventListener('click', () => { visibleCount += batchSize; renderFindings(); });
+    get('scan-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const value = get('repository-url').value.trim();
+      get('report').hidden = true;
+      get('guide').hidden = false;
+      get('scan-button').disabled = true;
+      get('scan-form').setAttribute('aria-busy', 'true');
+      status('正在读取仓库并扫描文件…', 'loading');
+      try {
+        const response = await fetch('/api/scans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repository_url: value }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const error = data.error;
+          const delay = Number.isInteger(error?.retry_after) ? ' 可在约 ' + error.retry_after + ' 秒后重试。' : '';
+          status((error?.message || '扫描失败，请稍后重试。') + delay, 'error');
+          return;
+        }
+        status('');
+        renderReport(data);
+      } catch {
+        status('未能读取扫描结果，请检查本地服务和网络后重试。', 'error');
+      } finally {
+        get('scan-button').disabled = false;
+        get('scan-form').removeAttribute('aria-busy');
+      }
+    });
+  </script>
+</body>
+</html>
